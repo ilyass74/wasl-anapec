@@ -1,0 +1,95 @@
+name: driss-ematching
+services:
+  db:
+    image: pgvector/pgvector:0.8.1-pg17
+    environment:
+      POSTGRES_DB: ematching
+      POSTGRES_USER: ematching
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Utilisez scripts/start.ps1}
+    volumes:
+      - dossiers:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:55437:5432"
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ematching -d ematching"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  web:
+    build:
+      context: .
+      args:
+        MATCH_ENCODER: ${MATCH_ENCODER:-lexical}
+    environment:
+      MATCH_ENCODER: ${MATCH_ENCODER:-lexical}
+      MODEL_DIR: /models
+      DATABASE_URL: postgresql+psycopg://ematching:${POSTGRES_PASSWORD}@db/ematching
+      DATASET_SIZE: ${DATASET_SIZE:-small}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Atelier-Driss-26}
+    volumes:
+      - ./.local/minilm:/models:ro
+      - ./backend:/app/backend:ro
+      - ./frontend:/app/frontend:ro
+      - ./ai:/app/ai:ro
+      - ./pipelines:/app/pipelines:ro
+      - ./data/references:/app/data/references:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8765:8000"
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+  maintenance:
+    image: driss-ematching-web
+    pull_policy: never
+    command: ["python","-m","pipelines.maintenance","--nightly"]
+    volumes:
+      - ./.local/minilm:/models:ro
+      - ./backend:/app/backend:ro
+      - ./frontend:/app/frontend:ro
+      - ./ai:/app/ai:ro
+      - ./pipelines:/app/pipelines:ro
+      - ./data/references:/app/data/references:ro
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      MATCH_ENCODER: ${MATCH_ENCODER:-lexical}
+      MODEL_DIR: /models
+      DATABASE_URL: postgresql+psycopg://ematching:${POSTGRES_PASSWORD}@db/ematching
+  prometheus:
+    image: quay.io/prometheus/prometheus:v3.13.3
+    profiles: ["monitoring"]
+    volumes:
+      - ${PROMETHEUS_CONFIG:-./monitoring/prometheus.yml}:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./monitoring/test-alerts.yml:/etc/prometheus/test-alerts.yml:ro
+      - metrics:/prometheus
+    ports: ["127.0.0.1:9097:9090"]
+  grafana:
+    image: grafana/grafana:13.2.1
+    profiles: ["monitoring"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./monitoring/datasource.yml:/etc/grafana/provisioning/datasources/ematching.yml:ro
+      - ./monitoring/dashboards.yml:/etc/grafana/provisioning/dashboards/wasl.yml:ro
+      - ./monitoring/dashboard.json:/var/lib/grafana/wasl/dashboard.json:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3017:3000"]
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.22.0
+    profiles: ["experiments"]
+    command: ["mlflow","server","--host","0.0.0.0","--backend-store-uri","sqlite:////runs/experiments.db","--default-artifact-root","/runs/artifacts"]
+    volumes: ["experiments:/runs"]
+    ports: ["127.0.0.1:5017:5000"]
+volumes:
+  metrics:
+  grafana:
+  experiments:
+  dossiers:
+

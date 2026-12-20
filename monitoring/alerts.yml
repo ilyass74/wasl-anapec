@@ -1,0 +1,23 @@
+groups:
+  - name: wasl
+    rules:
+      - alert: ServiceInjoignable
+        expr: up{job="wasl"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "WASL ne répond plus depuis une minute"
+      - alert: LatenceElevee
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="wasl",handler="/predict"}[5m]))) > 0.5
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Le P95 des prédictions dépasse 500 ms"
+      - alert: ErreursServeur
+        expr: >-
+          100 * (sum(rate(http_requests_total{job="wasl",handler="/predict",status=~"5.."}[5m])) or vector(0)) / sum(rate(http_requests_total{job="wasl",handler="/predict"}[5m])) > 5
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: "Plus de 5 % des prédictions échouent avec une erreur serveur"

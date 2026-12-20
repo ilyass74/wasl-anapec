@@ -1,0 +1,14 @@
+{
+  "volumes": {
+    "candidates": 1000,
+    "companies": 50,
+    "jobs": 300,
+    "skills": 153,
+    "conseillers": 20
+  },
+  "initialisation_s": 6.65,
+  "classement_1000_profils_s": 2.45,
+  "paires_par_s": 408.2,
+  "modele": "lexical",
+  "stockage": "SQLite temporaire"
+}

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+ <hashTree>
+  <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="WASL • TP4" enabled="true">
+   <elementProp name="TestPlan.user_defined_variables" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+  </TestPlan>
+  <hashTree>
+   <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Lecture locale" enabled="true">
+    <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+    <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="Itérations"><boolProp name="LoopController.continue_forever">false</boolProp><stringProp name="LoopController.loops">5</stringProp></elementProp>
+    <stringProp name="ThreadGroup.num_threads">4</stringProp>
+    <stringProp name="ThreadGroup.ramp_time">2</stringProp>
+   </ThreadGroup>
+   <hashTree>
+    <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Santé" enabled="true">
+     <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+     <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+     <stringProp name="HTTPSampler.port">${__P(port,8766)}</stringProp>
+     <stringProp name="HTTPSampler.protocol">http</stringProp>
+     <stringProp name="HTTPSampler.path">/api/v1/health</stringProp>
+     <stringProp name="HTTPSampler.method">GET</stringProp>
+     <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+     <stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+    </HTTPSamplerProxy>
+    <hashTree>
+     <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contenu attendu" enabled="true">
+      <collectionProp name="Asserion.test_strings"><stringProp name="1">disponible</stringProp></collectionProp>
+      <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+      <intProp name="Assertion.test_type">16</intProp>
+     </ResponseAssertion><hashTree/>
+    </hashTree>
+    <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Portail" enabled="true">
+     <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+     <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+     <stringProp name="HTTPSampler.port">${__P(port,8766)}</stringProp>
+     <stringProp name="HTTPSampler.protocol">http</stringProp>
+     <stringProp name="HTTPSampler.path">/</stringProp>
+     <stringProp name="HTTPSampler.method">GET</stringProp>
+     <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+     <stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+    </HTTPSamplerProxy>
+    <hashTree>
+     <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contenu attendu" enabled="true">
+      <collectionProp name="Asserion.test_strings"><stringProp name="1">WASL</stringProp></collectionProp>
+      <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+      <intProp name="Assertion.test_type">16</intProp>
+     </ResponseAssertion><hashTree/>
+    </hashTree>
+    <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Contrat API" enabled="true">
+     <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+     <stringProp name="HTTPSampler.domain">127.0.0.1</stringProp>
+     <stringProp name="HTTPSampler.port">${__P(port,8766)}</stringProp>
+     <stringProp name="HTTPSampler.protocol">http</stringProp>
+     <stringProp name="HTTPSampler.path">/openapi.json</stringProp>
+     <stringProp name="HTTPSampler.method">GET</stringProp>
+     <stringProp name="HTTPSampler.connect_timeout">5000</stringProp>
+     <stringProp name="HTTPSampler.response_timeout">10000</stringProp>
+    </HTTPSamplerProxy>
+    <hashTree>
+     <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="Contenu attendu" enabled="true">
+      <collectionProp name="Asserion.test_strings"><stringProp name="1">/api/v1/matching/compute</stringProp></collectionProp>
+      <stringProp name="Assertion.test_field">Assertion.response_data</stringProp>
+      <intProp name="Assertion.test_type">16</intProp>
+     </ResponseAssertion><hashTree/>
+    </hashTree>
+   </hashTree>
+  </hashTree>
+ </hashTree>
+</jmeterTestPlan>
+

@@ -1,0 +1,247 @@
+name: WASL CI-CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: wasl-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install ruff==0.14.7 black==25.11.0
+      - run: ruff check .
+      - run: black --check .
+      - name: Contrôler les alertes de supervision
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" \
+            quay.io/prometheus/prometheus:v3.13.3 check config /etc/prometheus/prometheus.yml
+          docker run --rm --entrypoint promtool -v "$PWD/monitoring:/etc/prometheus:ro" \
+            quay.io/prometheus/prometheus:v3.13.3 test rules /etc/prometheus/test-alerts.yml
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v --cov --cov-fail-under=80 --cov-report=term --cov-report=xml --junitxml=pytest-report.xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-reports
+          if-no-files-found: error
+          path: |
+            coverage.xml
+            pytest-report.xml
+      - run: python -m ai.evaluation.benchmark
+      - run: python -m playwright install --with-deps chromium
+      - name: Parcours de recrutement sur base temporaire
+        env:
+          BROWSER_CHANNEL: chromium
+          QA_URL: http://127.0.0.1:8766
+          DATABASE_URL: sqlite:////tmp/wasl-qa.db
+        run: |
+          python -m uvicorn backend.app.main:app --port 8766 > /tmp/qa.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused "$QA_URL/api/v1/health"
+          python tests/browser.py
+          python tests/register.py
+          python tests/appointments.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: parcours
+          path: |
+            docs/screenshots/
+            docs/workflows/
+            docs/evaluation-lexicale.json
+
+  sonarqube:
+    needs: [quality, tests]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: test-reports
+      - name: Choisir le serveur SonarQube
+        id: sonar
+        env:
+          HOST: ${{ secrets.SONAR_HOST_URL }}
+          TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          set -eu
+          test -s coverage.xml
+          test -s pytest-report.xml
+          if [[ -z "$HOST" && -z "$TOKEN" ]]; then
+            echo "isolated=true" >> "$GITHUB_OUTPUT"
+            docker run -d --name wasl-sonar -p 127.0.0.1:9000:9000 sonarqube:community
+            python3 scripts/ci_sonar.py
+          elif [[ -n "$HOST" && -n "$TOKEN" ]]; then
+            echo "SONAR_HOST_URL=$HOST" >> "$GITHUB_ENV"
+            echo "SONAR_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          else
+            echo "::error::Configuration SonarQube incomplète"
+            exit 1
+          fi
+      - name: Contrôler les seuils du Quality Gate
+        run: python3 scripts/check_sonar.py
+      - name: Analyser le code et attendre le verdict
+        uses: SonarSource/sonarqube-scan-action@v9
+      - name: Conserver le verdict SonarQube
+        if: always()
+        run: |
+          if [[ -n "${SONAR_HOST_URL:-}" && -n "${SONAR_TOKEN:-}" ]]; then
+            curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" \
+              "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=wasl" > sonar-gate.json
+            curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" \
+              "$SONAR_HOST_URL/api/measures/component?component=wasl&metricKeys=coverage,duplicated_lines_density,bugs,vulnerabilities,ncloc" > sonar-measures.json
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sonarqube-reports
+          path: sonar-*.json
+      - name: Arrêter le serveur temporaire
+        if: always() && steps.sonar.outputs.isolated == 'true'
+        run: docker rm -f wasl-sonar
+
+  training:
+    needs: sonarqube
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m ai.train
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trained-model
+          if-no-files-found: error
+          path: |
+            model.joblib
+            model.sha256
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mlflow-reports
+          path: |
+            training.json
+            mlflow.db
+            mlruns/
+            mlartifacts/
+
+  performance:
+    needs: training
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+          cache: pip
+      - uses: actions/download-artifact@v8
+        with:
+          name: trained-model
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Préparer le paquet à tester
+        run: |
+          sha256sum -c model.sha256
+          python scripts/release.py
+          pip install -r release/requirements.txt
+          base=https://archive.apache.org/dist/jmeter/binaries
+          file=apache-jmeter-5.6.3.tgz
+          curl -fsSLO --retry 3 "$base/$file"
+          curl -fsSLO --retry 3 "$base/$file.sha512"
+          sha512sum -c "$file.sha512"
+          tar xzf "$file"
+      - name: Tester FastAPI et le modèle validé
+        env:
+          DATABASE_URL: sqlite:////tmp/wasl-performance.db
+        run: |
+          (cd release && exec python -m uvicorn backend.app.main:app --port 8000) > api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8000/health
+          python scripts/smoke.py http://127.0.0.1:8000 model.sha256
+          apache-jmeter-5.6.3/bin/jmeter -n -t performance/test.jmx -l results.jtl -e -o jmeter-report
+          python performance/check_results.py
+          apache-jmeter-5.6.3/bin/jmeter -n -t tests/load/atelier.jmx -Jport=8000 -l tp4.jtl
+          python tests/load/check.py tp4.jtl
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance-reports
+          path: |
+            results.jtl
+            tp4.*
+            jmeter-report/
+            api.log
+            jmeter.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: application
+          if-no-files-found: error
+          path: release/
+
+  deploy:
+    needs: performance
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_WEBAPP_NAME != '' && vars.AZURE_WEBAPP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      APP_URL: ${{ vars.AZURE_WEBAPP_URL }}
+      APP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: application
+          path: release
+      - name: Vérifier le paquet et la destination
+        run: |
+          test -n "$APP_NAME"
+          [[ "$APP_URL" =~ ^https://[A-Za-z0-9.-]+$ ]]
+          (cd release && sha256sum -c model.sha256)
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          package: release
+          startup-command: python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+      - name: Vérifier la version publique
+        run: |
+          for attempt in {1..12}; do
+            python scripts/smoke.py "$APP_URL" release/model.sha256 && exit 0
+            sleep 10
+          done
+          exit 1

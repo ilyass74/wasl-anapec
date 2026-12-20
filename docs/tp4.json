@@ -1,0 +1,20 @@
+{
+  "Santé": {
+    "samples": 20,
+    "errors": 0,
+    "p95_ms": 30,
+    "maximum_ms": 133
+  },
+  "Portail": {
+    "samples": 20,
+    "errors": 0,
+    "p95_ms": 30,
+    "maximum_ms": 33
+  },
+  "Contrat API": {
+    "samples": 20,
+    "errors": 0,
+    "p95_ms": 135,
+    "maximum_ms": 137
+  }
+}

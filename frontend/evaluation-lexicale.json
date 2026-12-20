@@ -1,0 +1,32 @@
+{
+  "modele": "lexical-hybride-1",
+  "requetes": 12,
+  "offres": 11,
+  "pertinents_par_requete": 1,
+  "resultats": {
+    "mots_cles": {
+      "precision@3": 0.25,
+      "rappel@3": 0.75,
+      "ndcg@3": 0.7083,
+      "mrr": 0.727,
+      "latence_mediane_ms": 2.21,
+      "paires_par_seconde": 3803.3
+    },
+    "tfidf": {
+      "precision@3": 0.25,
+      "rappel@3": 0.75,
+      "ndcg@3": 0.75,
+      "mrr": 0.7867,
+      "latence_mediane_ms": 1.96,
+      "paires_par_seconde": 4622.3
+    },
+    "hybride": {
+      "precision@3": 0.3333,
+      "rappel@3": 1,
+      "ndcg@3": 0.9385,
+      "mrr": 0.9167,
+      "latence_mediane_ms": 19.63,
+      "paires_par_seconde": 392.0
+    }
+  }
+}

@@ -1,0 +1,40 @@
+rule_files:
+  - alerts.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'up{job="wasl"}'
+        values: '1 0x5 1'
+      - series: 'http_requests_total{job="wasl",handler="/predict",status="500"}'
+        values: '0+1x15'
+      - series: 'http_requests_total{job="wasl",handler="/predict",status="200"}'
+        values: '0+9x15'
+      - series: 'http_request_duration_seconds_bucket{job="wasl",handler="/predict",le="0.5"}'
+        values: '0+1x15'
+      - series: 'http_request_duration_seconds_bucket{job="wasl",handler="/predict",le="1"}'
+        values: '0+10x15'
+      - series: 'http_request_duration_seconds_bucket{job="wasl",handler="/predict",le="+Inf"}'
+        values: '0+10x15'
+    alert_rule_test:
+      - eval_time: 1m15s
+        alertname: ServiceInjoignable
+        exp_alerts:
+          - exp_labels: {job: wasl, severity: critical}
+            exp_annotations:
+              summary: "WASL ne répond plus depuis une minute"
+      - eval_time: 2m30s
+        alertname: ServiceInjoignable
+        exp_alerts: []
+      - eval_time: 2m30s
+        alertname: ErreursServeur
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: "Plus de 5 % des prédictions échouent avec une erreur serveur"
+      - eval_time: 2m30s
+        alertname: LatenceElevee
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Le P95 des prédictions dépasse 500 ms"

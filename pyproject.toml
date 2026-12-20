@@ -1,0 +1,20 @@
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+extend-exclude = '/(\.local|\.venv|release|mlruns|mlartifacts|jmeter-report)/'
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+extend-exclude = [".local", "release", "mlruns", "mlartifacts", "jmeter-report"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
+
+[tool.coverage.run]
+relative_files = true
+source = ["backend/app", "ai", "pipelines", "backend/migrations"]
+omit = ["ai/train.py"]

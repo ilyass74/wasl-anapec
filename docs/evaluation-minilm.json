@@ -1,0 +1,40 @@
+{
+  "modele": "minilm-multilingue-2c4055b120",
+  "requetes": 12,
+  "offres": 11,
+  "pertinents_par_requete": 1,
+  "resultats": {
+    "mots_cles": {
+      "precision@3": 0.25,
+      "rappel@3": 0.75,
+      "ndcg@3": 0.7083,
+      "mrr": 0.727,
+      "latence_mediane_ms": 1.75,
+      "paires_par_seconde": 3856.0
+    },
+    "tfidf": {
+      "precision@3": 0.25,
+      "rappel@3": 0.75,
+      "ndcg@3": 0.75,
+      "mrr": 0.7867,
+      "latence_mediane_ms": 4.81,
+      "paires_par_seconde": 1886.4
+    },
+    "hybride": {
+      "precision@3": 0.2778,
+      "rappel@3": 0.8333,
+      "ndcg@3": 0.8026,
+      "mrr": 0.8264,
+      "latence_mediane_ms": 26.47,
+      "paires_par_seconde": 18.9
+    },
+    "semantique": {
+      "precision@3": 0.3056,
+      "rappel@3": 0.9167,
+      "ndcg@3": 0.8859,
+      "mrr": 0.8889,
+      "latence_mediane_ms": 23.49,
+      "paires_par_seconde": 469.7
+    }
+  }
+}

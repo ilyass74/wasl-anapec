@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: WASL
+    type: file
+    options:
+      path: /var/lib/grafana/wasl
