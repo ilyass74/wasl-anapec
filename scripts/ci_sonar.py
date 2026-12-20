@@ -53,22 +53,7 @@ def provision():
         **{"password": password},
     )
     post("projects/create", password, project="wasl", name="WASL", mainBranch="main")
-    gate = "WASL CI"
-    post("qualitygates/create", password, name=gate)
-    for metric, op, limit in [
-        ("new_coverage", "LT", 80),
-        ("new_duplicated_lines_density", "GT", 3),
-        ("new_violations", "GT", 0),
-    ]:
-        post(
-            "qualitygates/create_condition",
-            password,
-            gateName=gate,
-            metric=metric,
-            op=op,
-            error=limit,
-        )
-    post("qualitygates/select", password, gateName=gate, projectKey="wasl")
+    # The server assigns its built-in gate. check_sonar.py verifies every threshold.
     token = post("user_tokens/generate", password, name="wasl-run")["token"]
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::add-mask::{token}", flush=True)
