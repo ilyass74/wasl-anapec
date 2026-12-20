@@ -5,7 +5,7 @@ import json
 import os
 import secrets
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -19,7 +19,13 @@ def post(endpoint, credential, **params):
         data=urlencode(params).encode(),
         headers={"Authorization": f"Basic {auth}"},
     )
-    with urlopen(request, timeout=20) as response:
+    try:
+        response = urlopen(request, timeout=20)
+    except HTTPError as error:
+        if endpoint.startswith("qualitygates/") or endpoint == "projects/create":
+            print(endpoint, error.read(1000).decode(errors="replace"))
+        raise
+    with response:
         return json.loads(response.read() or b"{}")
 
 
@@ -29,7 +35,7 @@ def wait_ready():
             with urlopen(f"{HOST}/api/system/status", timeout=5) as response:
                 if json.load(response)["status"] == "UP":
                     return
-        except URLError:
+        except (OSError, json.JSONDecodeError):
             pass
         time.sleep(3)
     raise TimeoutError("SonarQube n’a pas démarré.")
