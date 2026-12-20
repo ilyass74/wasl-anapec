@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   quality:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -30,7 +30,7 @@ jobs:
             quay.io/prometheus/prometheus:v3.13.3 test rules /etc/prometheus/test-alerts.yml
 
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -49,10 +49,10 @@ jobs:
             coverage.xml
             pytest-report.xml
       - run: python -m ai.evaluation.benchmark
-      - run: python -m playwright install --with-deps chromium
+      - run: google-chrome --version
       - name: Parcours de recrutement sur base temporaire
         env:
-          BROWSER_CHANNEL: chromium
+          BROWSER_CHANNEL: chrome
           QA_URL: http://127.0.0.1:8766
           DATABASE_URL: sqlite:////tmp/wasl-qa.db
         run: |
@@ -72,7 +72,7 @@ jobs:
   sonarqube:
     needs: [quality, tests]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -125,7 +125,7 @@ jobs:
 
   training:
     needs: sonarqube
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -153,7 +153,7 @@ jobs:
 
   performance:
     needs: training
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -209,7 +209,7 @@ jobs:
   deploy:
     needs: performance
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_WEBAPP_NAME != '' && vars.AZURE_WEBAPP_URL != ''
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       id-token: write
