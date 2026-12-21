@@ -1,7 +1,7 @@
 import os
-import random
 from datetime import timedelta
 
+import numpy as np
 from sqlalchemy import select
 
 from ai.matching.engine import WEIGHTS
@@ -24,7 +24,16 @@ STATUS = ["À examiner", "En étude", "Entretien prévu", "Retenue", "Clôturée
 def seed(db, full=False):
     if db.scalar(select(User.id).limit(1)):
         return
-    rng = random.Random(132026)
+    # Le jeu de démonstration reste reproductible, y compris les profils incomplets.
+    rng = np.random.default_rng(132026)
+
+    def pick(values):
+        return values[int(rng.integers(len(values)))]
+
+    def skills(raw, maximum):
+        size = int(rng.integers(3, maximum + 1))
+        return rng.choice(raw.split("|"), size=size, replace=False).tolist()
+
     nc, nj, nco = (1000, 300, 50) if full else (90, 32, 12)
     prefix = [
         "Atlas",
@@ -65,14 +74,14 @@ def seed(db, full=False):
         title, mission, raw = CATALOG[i % len(CATALOG)]
         candidates.append(
             Candidate(
-                name=rng.choice(FIRST) + " " + rng.choice(LAST),
+                name=pick(FIRST) + " " + pick(LAST),
                 title=title,
                 description=mission.split(",")[0] if i % 3 else "",
-                skills=rng.sample(raw.split("|"), rng.randint(3, 9)) if i % 13 else [],
-                city=rng.choice(CITIES[:8] if i % 3 else CITIES),
-                experience=rng.choice([0, 6, 12, 24, 36, 48, 72, None]),
-                education=rng.choice([2, 3, 5, None]),
-                languages=rng.choice(
+                skills=skills(raw, 9) if i % 13 else [],
+                city=pick(CITIES[:8] if i % 3 else CITIES),
+                experience=pick([0, 6, 12, 24, 36, 48, 72, None]),
+                education=pick([2, 3, 5, None]),
+                languages=pick(
                     [["Français", "Arabe"], ["Français", "Anglais"], ["Arabe"], []]
                 ),
             )
@@ -86,16 +95,14 @@ def seed(db, full=False):
                 company_id=companies[i % nco].id,
                 title=title,
                 description=mission,
-                skills=rng.sample(raw.split("|"), rng.randint(3, 6)),
-                city=rng.choice(CITIES),
-                experience=rng.choice([6, 12, 24, 36]),
-                education=rng.choice([2, 3, 5]),
-                languages=rng.choice(
-                    [["Français"], ["Arabe", "Français"], ["Anglais"]]
-                ),
-                contract=rng.choice(["CDI", "CDI", "CDD", "Insertion"]),
+                skills=skills(raw, 6),
+                city=pick(CITIES),
+                experience=pick([6, 12, 24, 36]),
+                education=pick([2, 3, 5]),
+                languages=pick([["Français"], ["Arabe", "Français"], ["Anglais"]]),
+                contract=pick(["CDI", "CDI", "CDD", "Insertion"]),
                 status="Clôturée" if i % 12 == 11 else "Ouverte",
-                created=now() - timedelta(days=rng.randint(1, 60)),
+                created=now() - timedelta(days=int(rng.integers(1, 61))),
             )
         )
     db.add_all(jobs)
@@ -130,8 +137,8 @@ def seed(db, full=False):
     pairs = set()
     for i, c in enumerate(candidates):
         for j in [
-            rng.choice([k for k in range(nj) if k % len(CATALOG) == i % len(CATALOG)]),
-            rng.randrange(nj),
+            pick([k for k in range(nj) if k % len(CATALOG) == i % len(CATALOG)]),
+            int(rng.integers(nj)),
         ]:
             if (i, j) in pairs:
                 continue
@@ -140,9 +147,10 @@ def seed(db, full=False):
                 Application(
                     candidate_id=c.id,
                     job_id=jobs[j].id,
-                    status=rng.choices(STATUS, [5, 3, 2, 1, 1])[0],
+                    status=str(rng.choice(STATUS, p=np.array([5, 3, 2, 1, 1]) / 12)),
                     updated=max(
-                        jobs[j].created, now() - timedelta(hours=rng.randrange(1, 720))
+                        jobs[j].created,
+                        now() - timedelta(hours=int(rng.integers(1, 720))),
                     ),
                 )
             )
@@ -167,7 +175,7 @@ def seed(db, full=False):
         for i in range(19):
             db.add(
                 User(
-                    name=rng.choice(FIRST) + " " + rng.choice(LAST),
+                    name=pick(FIRST) + " " + pick(LAST),
                     role="advisor",
                     email=f"advisor{i+2}@demo.local",
                     password=pwd,

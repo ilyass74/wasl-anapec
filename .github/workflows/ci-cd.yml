@@ -184,6 +184,7 @@ jobs:
           tar xzf "$file"
       - name: Tester FastAPI et le modèle validé
         env:
+          PYTHONDONTWRITEBYTECODE: "1"
           DATABASE_URL: sqlite:////tmp/wasl-performance.db
         run: |
           (cd release && exec python -m uvicorn backend.app.main:app --port 8000) > api.log 2>&1 &

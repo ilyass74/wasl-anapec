@@ -4,6 +4,7 @@ SQLAlchemy==2.0.43
 psycopg[binary]==3.2.9
 pypdf==6.0.0
 python-multipart==0.0.20
+numpy>=1.24,<3
 scikit-learn==1.7.2
 prometheus-client==0.23.1
 prometheus-fastapi-instrumentator==7.1.0
