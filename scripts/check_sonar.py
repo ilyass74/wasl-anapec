@@ -2,6 +2,8 @@
 
 import json
 import os
+import sys
+from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -36,7 +38,30 @@ def get(method, **params):
         return json.load(response)
 
 
-if __name__ == "__main__":
+def check_measures(measures):
+    required = {
+        "coverage": (80, 100),
+        "duplicated_lines_density": (0, 3),
+        "bugs": (0, 0),
+        "vulnerabilities": (0, 0),
+    }
+    values = {m["metric"]: float(m["value"]) for m in measures}
+    failed = []
+    for key, (minimum, maximum) in required.items():
+        value = values.get(key)
+        print(key, value)
+        if value is None or not minimum <= value <= maximum:
+            failed.append(key)
+    if failed:
+        raise ValueError(
+            "Mesures SonarQube hors seuil ou absentes " + ", ".join(failed)
+        )
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--report"]:
+    data = json.loads(Path("sonar-measures.json").read_text(encoding="utf8"))
+    check_measures(data["component"]["measures"])
+elif __name__ == "__main__":
     gate = get("get_by_project", project="wasl")["qualityGate"]
     validate(get("show", name=gate["name"])["conditions"])
     print("Seuils SonarQube conformes", gate["name"])

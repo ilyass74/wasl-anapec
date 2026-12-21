@@ -113,6 +113,9 @@ jobs:
               "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=wasl" > sonar-gate.json
             curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" \
               "$SONAR_HOST_URL/api/measures/component?component=wasl&metricKeys=coverage,duplicated_lines_density,bugs,vulnerabilities,ncloc" > sonar-measures.json
+            curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" \
+              "$SONAR_HOST_URL/api/issues/search?componentKeys=wasl&resolved=false&types=BUG,VULNERABILITY&ps=500" > sonar-issues.json
+            python3 scripts/check_sonar.py --report
           fi
       - uses: actions/upload-artifact@v7
         if: always()

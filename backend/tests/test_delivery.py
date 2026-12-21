@@ -109,3 +109,20 @@ def test_quality_gate_policy():
     check_policy(
         conditions[:2] + [{"metric": "new_violations", "op": "GT", "error": "0"}]
     )
+
+
+def test_sonar_full_scan_rejects_missing_and_failing_measures():
+    from scripts.check_sonar import check_measures
+
+    rows = [
+        {"metric": "coverage", "value": "80"},
+        {"metric": "duplicated_lines_density", "value": "3"},
+        {"metric": "bugs", "value": "0"},
+        {"metric": "vulnerabilities", "value": "0"},
+    ]
+    check_measures(rows)
+    for i, value in enumerate(("79.9", "3.01", "1", "1")):
+        with pytest.raises(ValueError):
+            check_measures(rows[:i] + rows[i + 1 :])
+        with pytest.raises(ValueError):
+            check_measures(rows[:i] + [dict(rows[i], value=value)] + rows[i + 1 :])
