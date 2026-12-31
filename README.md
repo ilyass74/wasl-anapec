@@ -22,6 +22,25 @@ docker compose down
 
 Les données PostgreSQL sont conservées à l’arrêt. Pour lancer la variante Python avec SQLite, utiliser `.\scripts\local.ps1`. Pour utiliser le processus Python et PostgreSQL Docker ensemble, utiliser `.\scripts\local.ps1 -Postgres`. Un seul serveur doit écouter sur 8765.
 
+## Déploiement de démonstration
+
+Le pipeline GitHub Actions valide et prépare le paquet sans déploiement automatique. La mise en ligne de démonstration est manuelle et temporaire, via Cloudflare Tunnel. Utiliser uniquement des données fictives.
+
+1. Avant le premier peuplement, créer un fichier `.env` à la racine à partir de `.env.example` (sans écraser un fichier existant). Y définir un `POSTGRES_PASSWORD` local et un `DEMO_PASSWORD` aléatoire d'au moins 20 caractères, différent du mot de passe commun indiqué plus haut. Pour générer chaque secret séparément dans PowerShell, utiliser par exemple `[guid]::NewGuid().ToString('N')`. Ne jamais versionner `.env`, les mots de passe, la base ou les modèles. Une base déjà peuplée conserve les anciens mots de passe : utiliser une base de démonstration neuve ou vérifier que les comptes existants ont des mots de passe sûrs avant toute exposition.
+2. Démarrer Docker Desktop, puis lancer depuis la racine :
+
+   ```powershell
+   .\scripts\start.ps1
+   ```
+
+3. Vérifier que l'application répond sur http://127.0.0.1:8765. Avec `cloudflared` installé, ouvrir un second terminal et lancer :
+
+   ```powershell
+   cloudflared tunnel --url http://127.0.0.1:8765
+   ```
+
+4. Ouvrir l'URL HTTPS temporaire affichée par Cloudflare. Ne partager le lien et les identifiants qu'avec les personnes autorisées à participer à la démonstration. L'accès est public tant que le tunnel fonctionne ; fermer le tunnel (Ctrl+C) après la démonstration. L'application et le poste local doivent rester actifs pendant toute la session.
+
 ## Démonstration
 
 1. Le recruteur publie une offre avec ses missions, ses compétences, sa ville et les conditions du poste.
