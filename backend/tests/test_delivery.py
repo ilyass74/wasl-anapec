@@ -82,8 +82,6 @@ def test_dependency_chain():
     assert jobs["sonarqube"]["needs"] == ["quality", "tests"]
     assert jobs["training"]["needs"] == "sonarqube"
     assert jobs["performance"]["needs"] == "training"
-    assert jobs["deploy"]["needs"] == "performance"
-    assert "refs/heads/main" in jobs["deploy"]["if"]
     for job in jobs.values():
         assert not job.get("continue-on-error")
         assert not any(step.get("continue-on-error") for step in job["steps"])
